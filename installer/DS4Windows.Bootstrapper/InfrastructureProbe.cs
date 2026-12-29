@@ -5,18 +5,17 @@ using System.IO;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace DS4Windows.Bootstrapper
 {
     internal static class InfrastructureProbe
     {
-        private const string ExpectedMarker = "VIIPER-0.1.9-rc4.6.6+USBIP-0.9.7.7";
-        private const string ExpectedViiperVersion = "0.1.9-rc4.6.6";
-        private const string ExpectedViiperHash = "9392A49E619E1D9B7956EA4BEDAFD2E74CBF5065C011554E80F756D1524F892B";
-        private const string ExpectedUsbipVersion = "0.9.7.7";
-        private const string ExpectedUsbipHash = "FC1660E3759D8AF4CEDE48DBE194285A5A1DE85CE6E3216724499AFD32BE92E8";
-        private const string ExpectedUdeHash = "51DB440065393E588A6B2585508C50EB3E1510B7B06D9AFA6C5BDE583751EA7D";
-        private const string ExpectedFilterHash = "C290299FF4D0F6A597DB5CE03E15B29A5349CDCE7C587EBFBD9ECAECA04F73ED";
+        private const string ExpectedMarker = "VIIPER-0.1.9-rc4.6.7+USBIP-COMPATIBLE";
+        private const string ExpectedViiperVersion = "0.1.9-rc4.6.7";
+        private const string ExpectedViiperHash = "A6E21485CD7A48CA9A986AB74CB324E27541DBFF8C25A4FF754000010544FA46";
+        private static readonly Version MinimumUsbipVersion =
+            new Version(0, 9, 7, 7);
 
         internal static bool IsHealthy()
         {
@@ -29,14 +28,14 @@ namespace DS4Windows.Bootstrapper
 
                 if (!VersionMatches(viiper, ExpectedViiperVersion) ||
                     !HashMatches(viiper, ExpectedViiperHash) ||
-                    !VersionMatches(usbip, ExpectedUsbipVersion) ||
-                    !HashMatches(usbip, ExpectedUsbipHash))
+                    !UsbipVersionMatches(usbip) ||
+                    !UsbipExecutableIsTrusted(usbip))
                 {
                     return false;
                 }
 
-                if (!DriverHashMatches("usbip2_ude", ExpectedUdeHash) ||
-                    !DriverHashMatches("usbip2_filter", ExpectedFilterHash))
+                if (!DriverSignatureMatches("usbip2_ude") ||
+                    !DriverSignatureMatches("usbip2_filter"))
                 {
                     return false;
                 }
@@ -123,6 +122,27 @@ namespace DS4Windows.Bootstrapper
                  value.StartsWith(expected + ".", StringComparison.OrdinalIgnoreCase));
         }
 
+        private static bool UsbipVersionMatches(string path)
+        {
+            string text = FileVersionInfo.GetVersionInfo(path).ProductVersion;
+            Version version = Version.TryParse(text, out Version parsed)
+                ? parsed : null;
+            return version != null && version >= MinimumUsbipVersion;
+        }
+
+        private static bool UsbipExecutableIsTrusted(string path)
+        {
+            FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+            string signer = ReadAuthenticodeSigner(path);
+            return string.Equals(info.ProductName, "USBip",
+                       StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(info.CompanyName, "usbip-win2",
+                       StringComparison.OrdinalIgnoreCase) &&
+                   signer.IndexOf(
+                       "CN=Cloudyne Systems (Scheibling Consulting AB)",
+                       StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private static bool HashMatches(string path, string expected)
         {
             if (!File.Exists(path)) return false;
@@ -134,7 +154,7 @@ namespace DS4Windows.Bootstrapper
             }
         }
 
-        private static bool DriverHashMatches(string serviceName, string expected)
+        private static bool DriverSignatureMatches(string serviceName)
         {
             using (var machine = RegistryKey.OpenBaseKey(
                        RegistryHive.LocalMachine,
@@ -179,7 +199,53 @@ namespace DS4Windows.Bootstrapper
                         Environment.GetFolderPath(
                             Environment.SpecialFolder.Windows), imagePath);
                 }
-                return HashMatches(Path.GetFullPath(imagePath), expected);
+                string signer = ReadAuthenticodeSigner(Path.GetFullPath(imagePath));
+                return signer.IndexOf(
+                    "CN=Microsoft Windows Hardware Compatibility Publisher",
+                    StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+        }
+
+        private static string ReadAuthenticodeSigner(string path)
+        {
+            string powershell = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                @"WindowsPowerShell\v1.0\powershell.exe");
+            if (!File.Exists(powershell)) return string.Empty;
+
+            const string command =
+                "$s = Get-AuthenticodeSignature -LiteralPath $env:DS4W_SIGNED_FILE; " +
+                "if ($s.Status -ne 'Valid' -or $null -eq $s.SignerCertificate) { exit 3 }; " +
+                "[Console]::Out.Write($s.SignerCertificate.Subject)";
+            var startInfo = new ProcessStartInfo(powershell)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-NonInteractive");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-Command");
+            startInfo.ArgumentList.Add(command);
+            startInfo.Environment["DS4W_SIGNED_FILE"] = path;
+
+            using (var process = Process.Start(startInfo))
+            {
+                if (process == null) return string.Empty;
+                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderr = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(10000))
+                {
+                    try { process.Kill(entireProcessTree: true); } catch { }
+                    return string.Empty;
+                }
+                Task.WaitAll(stdout, stderr);
+                return process.ExitCode == 0 ? stdout.Result.Trim() :
+                    string.Empty;
             }
         }
 

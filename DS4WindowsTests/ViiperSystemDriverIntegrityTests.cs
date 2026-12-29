@@ -33,7 +33,6 @@ public class ViiperSystemDriverIntegrityTests
                 "usbip2_ude", out string second, out error, ReadPath));
             Assert.AreEqual(Convert.ToHexString(SHA256.HashData(replacement)), second);
             Assert.AreNotEqual(first, second);
-            Assert.IsFalse(ViiperSetupManager.AreSupportedUsbipDriverHashes(first, second));
         }
         finally { File.Delete(path); }
     }

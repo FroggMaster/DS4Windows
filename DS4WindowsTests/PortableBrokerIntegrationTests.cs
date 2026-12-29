@@ -57,6 +57,17 @@ public class PortableBrokerIntegrationTests
     }
 
     [TestMethod]
+    public void FailedFirstRunSaveStopsBeforeCreatingDefaultProfile()
+    {
+        string core = Section(Read("App.xaml.cs"),
+            "private void ApplicationStartupCore(",
+            "private void CancelPortableStartup(");
+        Before(core, "if (!AttemptSave())", "SaveAsNewProfile(0, \"Default\")");
+        StringAssert.Contains(core,
+            "if (!AttemptSave())\n                {\n                    return;\n                }");
+    }
+
+    [TestMethod]
     public void StartupReadinessAuthenticatesAndRechecksProcessAfterTheReply()
     {
         string start = Section(Read("App.xaml.cs"),

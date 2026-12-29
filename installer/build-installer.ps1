@@ -301,12 +301,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $publishPath "DS4Windows.exe") -Path
     throw "DS4Windows publish output is incomplete: $publishPath"
 }
 Invoke-SignOrVerify (Join-Path $publishPath "DS4Windows.exe")
-# VIIPER is an immutable upstream release payload. Its compiled-in SHA-256
-# and generated package sidecar are validated below; signing it here would
-# mutate the executable after DS4Windows has pinned that identity.
-$bundledViiper = Join-Path $publishPath "extras\VIIPER-0.1.9-rc4.6.6-x64.exe"
+# VIIPER is an immutable bundled payload. Its compiled-in SHA-256 and
+# generated package sidecar are validated below; signing it here would mutate
+# the executable after DS4Windows has pinned that identity.
+$bundledViiper = Join-Path $publishPath "extras\VIIPER-0.1.9-rc4.6.7-x64.exe"
 if (-not (Test-Path -LiteralPath $bundledViiper -PathType Leaf)) {
-    throw "Published VIIPER payload is missing: $bundledViiper"
+    throw "Bundled VIIPER payload is missing: $bundledViiper"
 }
 $releaseMarker = Join-Path $publishPath "DS4Windows.release"
 if (-not (Test-Path -LiteralPath $releaseMarker -PathType Leaf)) {

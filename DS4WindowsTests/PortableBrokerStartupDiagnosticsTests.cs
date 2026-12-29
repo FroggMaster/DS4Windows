@@ -7,7 +7,7 @@ public class PortableBrokerStartupDiagnosticsTests
 {
     [DataTestMethod]
     [DataRow(70, "could not be found")]
-    [DataRow(71, "does not match")]
+    [DataRow(71, "older than the minimum supported version")]
     [DataRow(72, "timed out")]
     [DataRow(73, "compatibility check")]
     [DataRow(74, "connection key")]

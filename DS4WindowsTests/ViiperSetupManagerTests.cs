@@ -59,17 +59,46 @@ namespace DS4Windows.Tests
         }
 
         [TestMethod]
-        public void UsbipVersionRequiresPinnedSafe0977()
+        public void UsbipVersionAcceptsCompatibleNewerReleases()
         {
             Assert.IsFalse(ViiperSetupManager.IsSupportedUsbipVersion(null));
             Assert.IsFalse(ViiperSetupManager.IsSupportedUsbipVersion(
                 new Version(0, 9, 7, 6)));
             Assert.IsTrue(ViiperSetupManager.IsSupportedUsbipVersion(
                 new Version(0, 9, 7, 7)));
-            Assert.IsFalse(ViiperSetupManager.IsSupportedUsbipVersion(
+            Assert.IsTrue(ViiperSetupManager.IsSupportedUsbipVersion(
                 new Version(0, 9, 7, 8)));
-            Assert.IsFalse(ViiperSetupManager.IsSupportedUsbipVersion(
+            Assert.IsTrue(ViiperSetupManager.IsSupportedUsbipVersion(
                 new Version(0, 9, 8, 0)));
+            Assert.IsTrue(ViiperSetupManager.IsSupportedUsbipVersion(
+                new Version(0, 9, 8, 1)));
+            Assert.IsTrue(ViiperSetupManager.IsSupportedUsbipVersion(
+                new Version(1, 0, 0, 0)));
+        }
+
+        [TestMethod]
+        public void UsbipExecutableRequiresProductCompanyAndTrustedPublisher()
+        {
+            Assert.IsTrue(ViiperSetupManager.IsTrustedUsbipExecutableMetadata(
+                "USBip", "usbip-win2",
+                "E=itsec@scheibling.se, CN=Cloudyne Systems (Scheibling Consulting AB), O=Cloudyne Systems"));
+            Assert.IsFalse(ViiperSetupManager.IsTrustedUsbipExecutableMetadata(
+                "not-usbip", "usbip-win2",
+                "CN=Cloudyne Systems (Scheibling Consulting AB)"));
+            Assert.IsFalse(ViiperSetupManager.IsTrustedUsbipExecutableMetadata(
+                "USBip", "other-publisher",
+                "CN=Cloudyne Systems (Scheibling Consulting AB)"));
+            Assert.IsFalse(ViiperSetupManager.IsTrustedUsbipExecutableMetadata(
+                "USBip", "usbip-win2", "CN=Untrusted Publisher"));
+        }
+
+        [TestMethod]
+        public void UsbipDriverRequiresMicrosoftHardwareCompatibilityPublisher()
+        {
+            Assert.IsTrue(ViiperSetupManager.IsTrustedUsbipDriverSigner(
+                "CN=Microsoft Windows Hardware Compatibility Publisher, O=Microsoft Corporation"));
+            Assert.IsFalse(ViiperSetupManager.IsTrustedUsbipDriverSigner(
+                "CN=Untrusted Driver Publisher"));
         }
 
         [TestMethod]
@@ -495,32 +524,18 @@ namespace DS4Windows.Tests
 
             Assert.IsFalse(status.Ready);
             StringAssert.Contains(status.DisplayText,
-                "executable verification failed");
+                "executable signature verification failed");
             Assert.IsTrue(ViiperSetupManager.
                 RequiresVerifiedViiperUpdate(status));
         }
 
         [TestMethod]
-        public void UsbipDriverHashesMustMatchBothPinnedFiles()
+        public void UsbipDriverHashesAreNotTheCompatibilityPolicy()
         {
-            Assert.AreEqual(64,
-                ViiperSetupManager.SupportedUsbipExecutableSha256.Length);
-            Assert.AreEqual(64,
-                ViiperSetupManager.SupportedUsbipUdeSha256.Length);
-            Assert.AreEqual(64,
-                ViiperSetupManager.SupportedUsbipFilterSha256.Length);
-            Assert.IsTrue(ViiperSetupManager.
-                AreSupportedUsbipDriverHashes(
-                    ViiperSetupManager.SupportedUsbipUdeSha256,
-                    ViiperSetupManager.SupportedUsbipFilterSha256));
-            Assert.IsFalse(ViiperSetupManager.
-                AreSupportedUsbipDriverHashes(
-                    new string('0', 64),
-                    ViiperSetupManager.SupportedUsbipFilterSha256));
-            Assert.IsFalse(ViiperSetupManager.
-                AreSupportedUsbipDriverHashes(
-                    ViiperSetupManager.SupportedUsbipUdeSha256,
-                    new string('0', 64)));
+            Assert.IsTrue(ViiperSetupManager.IsTrustedUsbipDriverSigner(
+                "CN=Microsoft Windows Hardware Compatibility Publisher"));
+            Assert.IsFalse(ViiperSetupManager.IsTrustedUsbipDriverSigner(
+                "CN=Unknown Publisher"));
         }
 
         [TestMethod]

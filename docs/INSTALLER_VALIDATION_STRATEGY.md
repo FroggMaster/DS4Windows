@@ -59,39 +59,45 @@ This does not change the installer transaction rules or remove driver checks.
 A registered managed installation ignores portable-mode assets if an older
 ZIP-based updater copies them there; they cannot change its broker ownership.
 
-## Pinned runtime contract
+## Compatible runtime contract
 
-- VIIPER must match the SHA-256 of the bundled 0.1.5-rc4.6 executable.
-- `usbip.exe` must report version 0.9.7.7 and match the pinned executable
-  SHA-256.
-- The active `usbip2_ude` and `usbip2_filter` driver files must match the two
-  pinned signed-driver SHA-256 values.
+- VIIPER must match the SHA-256 of the bundled 0.1.9-rc4.6.7 executable. This
+  is a local custom build from source commit
+  `b78e31e93e84b4cb7c4b4c15b8aace10749106d2` with local multi-ABI USBIP
+  changes; no upstream release or external source archive exists for it.
+- `usbip.exe` must identify as usbip-win2, have a valid publisher signature,
+  and report version 0.9.7.7 or newer.
+- The active `usbip2_ude` and `usbip2_filter` driver files must have valid
+  Microsoft Hardware Compatibility Publisher signatures.
 - `usbip.exe port` must exit successfully without any known ABI/structure
   mismatch diagnostic.
 - The VIIPER API must answer its local readiness probe.
 - The machine readiness marker must be
-  `VIIPER-0.1.5-rc4.6+USBIP-0.9.7.7 / Ready` in the 64-bit registry view.
+  `VIIPER-0.1.9-rc4.6.7+USBIP-COMPATIBLE / Ready` in the 64-bit registry view.
 
-DS4Windows repeats these identity and ABI checks at startup. Missing or
-mismatched prerequisites open an offline repair prompt; suppressing a location
-recommendation never suppresses a verification failure. The main UI remains
-available in degraded mode for Settings and diagnostics, while virtual output
-continues to fail closed until a fresh readiness check passes.
+DS4Windows repeats the signature, minimum-version and ABI checks at startup.
+Compatible newer installations are left in place by Install / Repair. Missing,
+untrusted or ABI-incompatible prerequisites open an offline repair prompt;
+suppressing a location recommendation never suppresses a verification failure.
+The main UI remains available in degraded mode for Settings and diagnostics,
+while virtual output continues to fail closed until a fresh readiness check
+passes.
 
-## USB-IP 0.9.7.8 downgrade
+## Unsupported USB-IP replacement boundary
 
-The downgrade is intentionally split across boots:
+Replacing an unsupported older or invalid-signature USB-IP package is
+intentionally split across boots:
 
-1. Verify the exact 0.9.7.8 uninstall record, quiesce DS4Windows/VIIPER, detach
-   imports, remove 0.9.7.8, and persist the source/target versions plus the
-   current boot identity.
-2. Leave 0.9.7.7 uninstalled in that boot, disable the two verified startup
+1. Verify the exact uninstall record, quiesce DS4Windows/VIIPER, detach
+   imports, remove the unsupported package, and persist the source/target
+   versions plus the current boot identity.
+2. Leave USB-IP uninstalled in that boot, disable the two verified startup
    tasks, and return 3010.
 3. After reboot, prove the boot identity changed and the old root device,
    running services, and DriverStore packages are gone.
-4. Install the bundled 0.9.7.7 package, validate executable and driver hashes,
-   validate ABI and VIIPER API, enable the owned startup tasks, then atomically
-   publish Ready.
+4. Install the bundled minimum 0.9.7.7 package, validate executable and driver
+   signatures, validate ABI and VIIPER API, enable the owned startup tasks,
+   then atomically publish Ready.
 
 The release gate runs a no-driver-mutation simulation of same-boot rejection,
 next-boot continuation, failed-uninstaller rollback, and task suspension. The

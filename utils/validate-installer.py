@@ -20,11 +20,11 @@ REQUIRED_PUBLISH_FILES = {
     "extras/XBOX-ONE-PERSONA-NOTICE.md",
     "DS4Windows.release",
     "extras/install-viiper-backend.ps1",
-    "extras/VIIPER-0.1.9-rc4.6.6-x64.exe",
-    "extras/VIIPER-0.1.9-rc4.6.6-x64.exe.sha256",
-    "extras/VIIPER-0.1.9-rc4.6.6-LICENSES.txt",
-    "extras/VIIPER-0.1.9-rc4.6.6-PROVENANCE.txt",
-    "extras/VIIPER-0.1.9-rc4.6.6-BUILD-NOTES.txt",
+    "extras/VIIPER-0.1.9-rc4.6.7-x64.exe",
+    "extras/VIIPER-0.1.9-rc4.6.7-x64.exe.sha256",
+    "extras/VIIPER-0.1.9-rc4.6.7-LICENSES.txt",
+    "extras/VIIPER-0.1.9-rc4.6.7-PROVENANCE.txt",
+    "extras/VIIPER-0.1.9-rc4.6.7-BUILD-NOTES.txt",
     "extras/LICENSE.txt",
     "extras/VIIPER-SYSTRAY-NOTICE.md",
     "extras/VIIPER-SYSTRAY-LICENSE.txt",
@@ -35,34 +35,36 @@ REQUIRED_PUBLISH_FILES = {
 }
 
 VIIPER_RELEASE = {
-    "Version": "v0.1.9-rc4.6.6",
+    "Artifact origin": "Local custom build; not an upstream release",
+    "Version": "v0.1.9-rc4.6.7",
     "Source": "https://github.com/hbashton/VIIPER",
     "Source commit": "b78e31e93e84b4cb7c4b4c15b8aace10749106d2",
-    "Toolchain": "Go 1.27.0 windows/amd64",
+    "Source working tree": "Modified local tree; no external source archive",
+    "Toolchain": "Go 1.26.2 windows/amd64",
     "Build": "GOOS=windows GOARCH=amd64 CGO_ENABLED=0 BUILD_TYPE=Release",
     "Embedded commit": "b78e31e",
-    "Embedded build date": "2026-09-23T14:28:06Z",
+    "Embedded build date": "2026-12-28T07:55:01Z",
     "Embedded VCS revision": "b78e31e93e84b4cb7c4b4c15b8aace10749106d2",
     "Embedded VCS time": "2026-09-23T14:24:21Z",
-    "Embedded VCS modified": "false",
+    "Embedded VCS modified": "true",
     "PE file version": "0.1.9.0",
-    "PE product version": "0.1.9-rc4.6.6",
-    "Binary": "VIIPER-0.1.9-rc4.6.6-x64.exe",
-    "Binary SHA-256": "9392A49E619E1D9B7956EA4BEDAFD2E74CBF5065C011554E80F756D1524F892B",
+    "PE product version": "0.1.9-rc4.6.7",
+    "Binary": "VIIPER-0.1.9-rc4.6.7-x64.exe",
+    "Binary SHA-256": "A6E21485CD7A48CA9A986AB74CB324E27541DBFF8C25A4FF754000010544FA46",
     "Authenticode status at packaging": "NotSigned",
-    "License notice": "VIIPER-0.1.9-rc4.6.6-LICENSES.txt",
-    "License notice SHA-256": "930FE76BD7315A5CB16A3A22C46337AFD378BA025C663AAAC720C627B3521881",
+    "License notice": "VIIPER-0.1.9-rc4.6.7-LICENSES.txt",
+    "License notice SHA-256": "B9DFAADDB6F26CDC379AC5434C08116E03E3D736F8FA0CA4EE5EF3A5D391AA50",
 }
 # Preserve the strict machine-readable provenance tuple and independently bind
 # the complete, unabridged build notes and license documents to this artifact.
 VIIPER_NOTICE_HASHES = {
-    "VIIPER-0.1.9-rc4.6.6-BUILD-NOTES.txt": "A1D3EBD0985F2E6E957283895961A9C36DBE0624A6F8BAA4D92BE86A56FF3C70",
+    "VIIPER-0.1.9-rc4.6.7-BUILD-NOTES.txt": "A806E9AA7568FE9A2421EC93ECDCBED7EAD55EEEF46CE17D9CEBAB94BA2DB1A9",
     "LICENSE.txt": "F24EE094842DC3347A7A06B71373573CE18F6DCB935C81E95623723EE22E6CA6",
     "VIIPER-SYSTRAY-NOTICE.md": "6126849BBF404E8172729DAF992DDF7BE43C84F30721883F51C0FA52CC4CD192",
     "VIIPER-SYSTRAY-LICENSE.txt": "05C55BD8834035C143C17AA218BFF08E22B7A66C5603CBA8F070DCAAFC974B8F",
     "VIIPER-WDL-NOTICE.txt": "2485006947F464C2A69E9F863D50529261FB684A7AC5E6BAE0D03BFE65F9E025",
 }
-VIIPER_INFRASTRUCTURE_MARKER = "VIIPER-0.1.9-rc4.6.6+USBIP-0.9.7.7"
+VIIPER_INFRASTRUCTURE_MARKER = "VIIPER-0.1.9-rc4.6.7+USBIP-COMPATIBLE"
 
 
 def parse_unique_provenance(source: str) -> dict[str, str]:
@@ -162,7 +164,7 @@ def validate_release_workflow(release_workflow: str) -> None:
         'if: always()',
         '$certificatePath = Join-Path $env:RUNNER_TEMP "ds4windows-release.pfx"',
         'Remove-Item -LiteralPath $certificatePath -Force',
-        "VIIPER is an immutable release input",
+        "VIIPER is an immutable bundled input",
     ]:
         if contract not in release_workflow:
             raise SystemExit("First-party release signing contract missing: " + contract)
@@ -664,15 +666,17 @@ def main() -> int:
         "Commit-InfrastructureReadiness",
         "Test-RecognizedProductExecutable",
         '$script:InstallerLogRoot = Assert-SafeManagedDirectory',
-        '"VIIPER-0.1.9-rc4.6.6-x64.exe"',
+        '"VIIPER-0.1.9-rc4.6.7-x64.exe"',
         '[Version]"0.9.7.7"',
         '"USBip-0.9.7.7-x64.exe"',
         'Start-AndVerifyViiper',
         'Start-AndVerifyViiperDirectly',
         'Suspend-StartupTasksUntilInfrastructureReady',
         'Set-InfrastructureStartupFailClosed',
-        '$script:UsbipExecutableSha256',
-        'pinned USB-IP package and runtime ABI pass after reboot',
+        '$script:MinimumUsbipVersion',
+        'Test-UsbipExecutableSafe',
+        'Get-AuthenticodeSignature',
+        'compatible USB-IP package and runtime ABI pass after reboot',
         'registration attempt " +',
         'Start-ViiperAfterSetup',
         'Assert-ManagedStartupTaskName',
@@ -769,8 +773,10 @@ def main() -> int:
         'BeginErrorReadLine()',
         'RegistryView.Registry64',
         'ViiperApiReady()',
-        'ExpectedUsbipHash',
         'IsCompatibleUsbipProbe',
+        'UsbipVersionMatches',
+        'UsbipExecutableIsTrusted',
+        'DriverSignatureMatches',
     ]:
         if contract not in probe:
             raise SystemExit("Infrastructure probe contract missing: " + contract)
@@ -778,10 +784,10 @@ def main() -> int:
         r'ExpectedViiperHash\s*=\s*"([0-9A-F]{64})"', probe
     )
     actual_viiper_hash = sha256(
-        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.6-x64.exe"
+        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.7-x64.exe"
     )
     sidecar_hash = (
-        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.6-x64.exe.sha256"
+        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.7-x64.exe.sha256"
     ).read_text(encoding="utf-8").split()[0].upper()
     if sidecar_hash != actual_viiper_hash:
         raise SystemExit("Packaged VIIPER hash sidecar is stale.")
@@ -789,10 +795,10 @@ def main() -> int:
         raise SystemExit("Bootstrapper VIIPER identity does not match its packaged binary.")
 
     viiper_provenance = (
-        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.6-PROVENANCE.txt"
+        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.7-PROVENANCE.txt"
     ).read_text(encoding="utf-8")
     viiper_license_hash = sha256(
-        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.6-LICENSES.txt"
+        args.publish_root / "extras" / "VIIPER-0.1.9-rc4.6.7-LICENSES.txt"
     )
     provenance_fields = parse_unique_provenance(viiper_provenance)
     if provenance_fields != VIIPER_RELEASE:
@@ -801,19 +807,19 @@ def main() -> int:
             if provenance_fields.get(key) != VIIPER_RELEASE.get(key)
         )
         raise SystemExit(
-            "Packaged VIIPER provenance does not match the pinned release tuple: "
+            "Packaged VIIPER provenance does not match the pinned artifact tuple: "
             + ", ".join(mismatches)
         )
     if actual_viiper_hash != VIIPER_RELEASE["Binary SHA-256"]:
-        raise SystemExit("Packaged VIIPER binary does not match the pinned release hash.")
+        raise SystemExit("Packaged VIIPER binary does not match the pinned hash.")
     if viiper_license_hash != VIIPER_RELEASE["License notice SHA-256"]:
-        raise SystemExit("Packaged VIIPER license does not match the pinned release hash.")
+        raise SystemExit("Packaged VIIPER license does not match the pinned hash.")
     for name, expected_notice_hash in VIIPER_NOTICE_HASHES.items():
         if sha256(args.publish_root / "extras" / name) != expected_notice_hash:
             raise SystemExit("Packaged VIIPER notice does not match its pinned hash: " + name)
 
     functional_version_contracts = [
-        (probe, r'ExpectedViiperVersion\s*=\s*"([^"]+)"', "0.1.9-rc4.6.6", "probe version"),
+        (probe, r'ExpectedViiperVersion\s*=\s*"([^"]+)"', "0.1.9-rc4.6.7", "probe version"),
         (probe, r'ExpectedMarker\s*=\s*"([^"]+)"', VIIPER_INFRASTRUCTURE_MARKER, "probe marker"),
         (backend_script, r'\$script:InfrastructureVersion\s*=\s*"([^"]+)"', VIIPER_INFRASTRUCTURE_MARKER, "backend marker"),
         (setup_actions, r'InfrastructureVersion\s*=\s*\r?\n?\s*"([^"]+)"', VIIPER_INFRASTRUCTURE_MARKER, "setup marker"),
@@ -823,7 +829,7 @@ def main() -> int:
         matches = re.findall(pattern, source)
         if matches != [expected]:
             raise SystemExit(
-                f"VIIPER {label} does not uniquely match the pinned release: {matches}"
+                f"VIIPER {label} does not uniquely match the pinned artifact: {matches}"
             )
 
     setup_manager = (
@@ -842,34 +848,23 @@ def main() -> int:
             "Built-in setup VIIPER identity does not match its packaged binary."
         )
 
-    usbip_hashes = []
-    for pattern, source, label in [
-        (
-            r'ExpectedUsbipHash\s*=\s*"([0-9A-Fa-f]{64})"',
-            probe,
-            "bootstrapper",
-        ),
-        (
-            r'\$script:UsbipExecutableSha256\s*=\s*\r?\n?\s*"([0-9A-Fa-f]{64})"',
-            backend_script,
-            "backend",
-        ),
-        (
-            r'SupportedUsbipExecutableSha256\s*=\s*\r?\n?\s*"([0-9A-Fa-f]{64})"',
-            setup_manager,
-            "runtime",
-        ),
-    ]:
-        match = re.search(pattern, source)
-        if not match:
-            raise SystemExit(
-                f"{label} USB-IP executable identity is missing."
-            )
-        usbip_hashes.append(match.group(1).upper())
-    if len(set(usbip_hashes)) != 1:
-        raise SystemExit(
-            "USB-IP executable identity differs between installer and runtime gates."
-        )
+    usbip_compatibility_contracts = [
+        (setup_manager, "MinimumUsbipVersion", "runtime minimum version"),
+        (setup_manager, "IsTrustedUsbipExecutableMetadata", "runtime executable trust"),
+        (setup_manager, "IsTrustedUsbipDriverSigner", "runtime driver trust"),
+        (backend_script, "$script:MinimumUsbipVersion", "installer minimum version"),
+        (backend_script, "Test-UsbipExecutableSafe", "installer executable trust"),
+        (backend_script, "Get-AuthenticodeSignature", "installer signature validation"),
+        (probe, "MinimumUsbipVersion", "bootstrapper minimum version"),
+        (probe, "Get-AuthenticodeSignature", "bootstrapper signature validation"),
+    ]
+    for source, contract, label in usbip_compatibility_contracts:
+        if contract not in source:
+            raise SystemExit(f"USB-IP compatibility contract missing: {label}")
+    if "SupportedUsbipExecutableSha256" in setup_manager or \
+            "UsbipExecutableSha256" in backend_script or \
+            "ExpectedUsbipHash" in probe:
+        raise SystemExit("USB-IP runtime compatibility must not require a pinned executable hash.")
     for contract in [
         "EnsurePathDoesNotTraverseReparsePoints(sourceRoot",
         "EnsurePathDoesNotTraverseReparsePoints(sourcePath",

@@ -86,7 +86,7 @@ $script:UsbipReplacementPhaseOne = $false
 $script:SetupMutex = $null
 $script:SetupMutexOwned = $false
 $script:SetupTransactionStarted = $false
-$script:RequiredUsbipVersion = [Version]"0.9.7.7"
+$script:MinimumUsbipVersion = [Version]"0.9.7.7"
 $script:ViiperServerArguments =
     "server --usb.retained-import-authority-id=4923336367393615921"
 # RC4.5 / RC4.5.1-4 shipped this exact VIIPER executable. Their in-app
@@ -97,14 +97,8 @@ $script:LegacyPortableViiperSha256 =
     "F1ECEF158F02D0BDCD1296C8D5097A281169081D0D59C1A8971592FAC78155EF"
 $script:UsbipInstallerSha256 =
     "51620fa5f9f8be5932bc9d786deee557ce06d5407a99cab490dcfac71f185fea"
-$script:UsbipExecutableSha256 =
-    "fc1660e3759d8af4cede48dbe194285a5a1de85ce6e3216724499afd32be92e8"
-$script:UsbipUdeDriverSha256 =
-    "51db440065393e588a6b2585508c50eb3e1510b7b06d9afa6c5bde583751ea7d"
-$script:UsbipFilterDriverSha256 =
-    "c290299ff4d0f6a597db5ce03e15b29a5349cdce7c587ebfbd9ecaeca04f73ed"
 $script:BundledViiperPath = Join-Path $script:PackageExtrasRoot `
-    "VIIPER-0.1.9-rc4.6.6-x64.exe"
+    "VIIPER-0.1.9-rc4.6.7-x64.exe"
 $script:BundledViiperSha256Path = $script:BundledViiperPath + ".sha256"
 $script:BundledUsbipInstallerPath = Join-Path $script:PackageExtrasRoot `
     "USBip-0.9.7.7-x64.exe"
@@ -151,7 +145,7 @@ $script:UsbipReplacementStatePath = Join-Path $script:InstallDir `
 $script:UsbipUninstallKeyName = `
     "{199505b0-b93d-4521-a8c7-897818e0205a}_is1"
 $script:InfrastructureRegistryPath = "HKLM:\SOFTWARE\DS4Windows"
-$script:InfrastructureVersion = "VIIPER-0.1.9-rc4.6.6+USBIP-0.9.7.7"
+$script:InfrastructureVersion = "VIIPER-0.1.9-rc4.6.7+USBIP-COMPATIBLE"
 $script:System32 = [Environment]::SystemDirectory
 $script:PnPUtilPath = Join-Path $script:System32 "pnputil.exe"
 $script:TaskKillPath = Join-Path $script:System32 "taskkill.exe"
@@ -502,14 +496,11 @@ function Resolve-SystemDriverPath([string]$pathName) {
 }
 
 function Get-UsbipDriverIntegrity {
-    $expected = [ordered]@{
-        usbip2_ude = $script:UsbipUdeDriverSha256
-        usbip2_filter = $script:UsbipFilterDriverSha256
-    }
+    $expected = @("usbip2_ude", "usbip2_filter")
     $details = [Collections.Generic.List[string]]::new()
     $installedServiceCount = 0
 
-    foreach ($serviceName in $expected.Keys) {
+    foreach ($serviceName in $expected) {
         try {
             $drivers = @(Get-CimInstance Win32_SystemDriver `
                 -Filter "Name='$serviceName'" -ErrorAction Stop)
@@ -542,24 +533,26 @@ function Get-UsbipDriverIntegrity {
         }
 
         try {
-            $hash = (Get-FileHash -LiteralPath $driverPath `
-                -Algorithm SHA256 -ErrorAction Stop).Hash
+            $signature = Get-AuthenticodeSignature -LiteralPath $driverPath `
+                -ErrorAction Stop
         }
         catch {
-            $details.Add("$serviceName driver could not be hashed")
+            $details.Add("$serviceName signature could not be checked")
             continue
         }
-        if (-not [string]::Equals($hash, $expected[$serviceName],
-                [StringComparison]::OrdinalIgnoreCase)) {
-            $details.Add("$serviceName does not match signed 0.9.7.7")
+        if ($signature.Status -ne "Valid" -or
+                -not $signature.SignerCertificate -or
+                $signature.SignerCertificate.Subject -notmatch
+                    '(?i)CN=Microsoft Windows Hardware Compatibility Publisher') {
+            $details.Add("$serviceName lacks a valid Microsoft hardware-compatibility signature")
             continue
         }
 
-        $details.Add("$serviceName verified at $driverPath")
+        $details.Add("$serviceName signature verified at $driverPath")
     }
 
     $safe = $details.Count -eq 2 -and
-        @($details | Where-Object { $_ -match ' verified at ' }).Count -eq 2
+        @($details | Where-Object { $_ -match ' signature verified at ' }).Count -eq 2
     return [pscustomobject]@{
         Safe = $safe
         InstalledServiceCount = $installedServiceCount
@@ -902,8 +895,8 @@ function Disconnect-UsbipImports([string]$usbipPath) {
 function Remove-MismatchedUsbipPackage($entry, [Version]$installedVersion,
         [Version]$requiredVersion, [switch]$ForceUnsafeReplacement) {
     if (-not $installedVersion -or
-            ($installedVersion -eq $requiredVersion -and
-            -not $ForceUnsafeReplacement)) {
+            (-not $ForceUnsafeReplacement -and
+            $installedVersion -ge $requiredVersion)) {
         return $false
     }
     if (-not $entry) {
@@ -1067,6 +1060,26 @@ function Test-FileSha256([string]$path, [string]$expectedHash) {
     }
 }
 
+function Test-UsbipExecutableSafe([string]$path) {
+    try {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            return $false
+        }
+        $file = Get-Item -LiteralPath $path -ErrorAction Stop
+        $signature = Get-AuthenticodeSignature -LiteralPath $path `
+            -ErrorAction Stop
+        return $signature.Status -eq "Valid" -and
+            $signature.SignerCertificate -and
+            $signature.SignerCertificate.Subject -match
+                '(?i)CN=Cloudyne Systems \(Scheibling Consulting AB\)' -and
+            $file.VersionInfo.ProductName -ieq "USBip" -and
+            $file.VersionInfo.CompanyName -ieq "usbip-win2"
+    }
+    catch {
+        return $false
+    }
+}
+
 function Assert-ViiperFileSha256([string]$path, [string]$expectedHash) {
     $actualHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
     if (-not [string]::Equals($actualHash, $expectedHash,
@@ -1111,12 +1124,11 @@ function Test-UsbipRuntime([string]$usbipPath) {
         return $false
     }
 
-    if (-not (Test-FileSha256 $usbipPath `
-            $script:UsbipExecutableSha256)) {
+    if (-not (Test-UsbipExecutableSafe $usbipPath)) {
         $script:UsbipRuntimeProbeState = "executable-mismatch"
         Write-SetupLog (
-            "usbip.exe does not match the verified executable from the " +
-            "bundled 0.9.7.7 package. Repair is required."
+            "usbip.exe does not have a valid usbip-win2 publisher signature. " +
+            "Repair is required."
         ) Yellow
         return $false
     }
@@ -1143,8 +1155,8 @@ function Test-UsbipRuntime([string]$usbipPath) {
         if ($abiMismatch) {
             $script:UsbipRuntimeProbeState = "abi-mismatch"
             Write-SetupLog (
-                "usbip-win2 0.9.7.7 is installed, but Windows still has a " +
-                "different driver ABI loaded. A reboot is required."
+                "The installed usbip-win2 userspace tool does not match the " +
+                "driver ABI currently loaded. A reboot is required."
             ) Yellow
             return $false
         }
@@ -2573,7 +2585,7 @@ function Suspend-StartupTasksUntilInfrastructureReady(
 
     Write-SetupLog (
         "Verified startup tasks are registered but disabled until the " +
-        "pinned USB-IP package and runtime ABI pass after reboot."
+        "compatible USB-IP package and runtime ABI pass after reboot."
     ) Green
 }
 
@@ -3157,7 +3169,7 @@ try {
     }
     Resolve-UsbipReplacementBoundary
 
-    Write-Step "Step 1 of 4 - Installing VIIPER 0.1.9-rc4.6.6"
+    Write-Step "Step 1 of 4 - Installing VIIPER 0.1.9-rc4.6.7"
     Remove-ForeignViiperInstallations
     $viiperPath = Join-Path $script:InstallDir "viiper.exe"
     $candidatePath = Join-Path $script:TempDir "viiper.exe"
@@ -3169,7 +3181,7 @@ try {
     $bundledViiperSha256 = Read-PackagedSha256 `
         $script:BundledViiperSha256Path `
         (Split-Path -Leaf $script:BundledViiperPath)
-    Write-SetupLog "Using packaged VIIPER 0.1.9-rc4.6.6 x64 binary." Green
+    Write-SetupLog "Using packaged VIIPER 0.1.9-rc4.6.7 x64 binary." Green
     Assert-ViiperFileSha256 $script:BundledViiperPath $bundledViiperSha256
     Copy-Item -LiteralPath $script:BundledViiperPath `
         -Destination $candidatePath -Force
@@ -3276,8 +3288,8 @@ try {
     Save-StartupSetupIntent "RepairRequired"
     Set-InfrastructureStartupFailClosed $viiperPath $script:Ds4WindowsRestartPath
 
-    Write-Step "Step 2 of 4 - Checking usbip-win2 0.9.7.7"
-    $requiredUsbipVersion = $script:RequiredUsbipVersion
+    Write-Step "Step 2 of 4 - Checking compatible usbip-win2"
+    $requiredUsbipVersion = $script:MinimumUsbipVersion
     try {
         $usbipVersion = Get-UsbipInstalledVersion
     }
@@ -3288,8 +3300,7 @@ try {
 
     $canonicalUsbipPresent = Test-Path -LiteralPath $script:CanonicalUsbipPath
     $usbipExecutableSafe = $canonicalUsbipPresent -and
-        (Test-FileSha256 $script:CanonicalUsbipPath `
-            $script:UsbipExecutableSha256)
+        (Test-UsbipExecutableSafe $script:CanonicalUsbipPath)
     $usbipDriverIntegrity = Get-UsbipDriverIntegrity
     if ($usbipDriverIntegrity.InstalledServiceCount -lt 0) {
         throw "USBIP driver integrity inspection failed: " +
@@ -3312,7 +3323,7 @@ try {
             "existing USBIP package manually, reboot, then run setup again."
     }
     $usbipVersionReady = $canonicalUsbipPresent -and $usbipVersion -and
-        $usbipVersion -eq $requiredUsbipVersion
+        $usbipVersion -ge $requiredUsbipVersion
     $usbipPackageReady = $usbipVersionReady -and
         $usbipExecutableSafe -and $usbipDriverFilesSafe
     if ($usbipPackageReady) {
@@ -3321,15 +3332,14 @@ try {
 
     if ($usbipPackageReady -and $script:UsbipRuntimeReady) {
         Write-SetupLog (
-            "usbip-win2 is ready: $usbipVersion with exact signed driver " +
+            "usbip-win2 is ready: $usbipVersion with signed driver " +
             "files at $script:CanonicalUsbipPath"
         ) Green
     }
     elseif ($usbipPackageReady) {
         $script:RebootRecommended = $true
         Write-SetupLog (
-            "The supported usbip-win2 $requiredUsbipVersion package is " +
-            "already installed, but its runtime probe failed " +
+            "usbip-win2 $usbipVersion is installed, but its runtime probe failed " +
             "($script:UsbipRuntimeProbeState). Setup will not overlay a " +
             "live driver. Restart Windows, then repair USBIP manually if " +
             "the probe still fails."
@@ -3342,7 +3352,7 @@ try {
         elseif (-not $usbipVersion) {
             "present with an unreadable version"
         }
-        elseif ($usbipVersion -ne $requiredUsbipVersion) {
+        elseif ($usbipVersion -lt $requiredUsbipVersion) {
             "unsupported ($usbipVersion)"
         }
         elseif (-not $usbipExecutableSafe) {
@@ -3356,12 +3366,12 @@ try {
             "installed but its userspace/driver ABI probe failed"
         }
         Write-SetupLog (
-            "usbip-win2 is $state; installing or repairing " +
-            "$requiredUsbipVersion."
+            "usbip-win2 is $state; installing or repairing with the " +
+            "bundled minimum $requiredUsbipVersion package."
         ) Yellow
         $uninstallEntry = $null
         if ($usbipVersion -and
-                ($usbipVersion -ne $requiredUsbipVersion -or
+                ($usbipVersion -lt $requiredUsbipVersion -or
                 -not $usbipExecutableSafe -or
                 -not $usbipDriverFilesSafe)) {
             $uninstallEntry = Get-UsbipUninstallEntry $usbipVersion
@@ -3390,10 +3400,9 @@ try {
         $removedMismatchedPackage = Remove-MismatchedUsbipPackage `
             $uninstallEntry $usbipVersion `
             $requiredUsbipVersion `
-            -ForceUnsafeReplacement:($usbipVersion -eq `
-                $requiredUsbipVersion -and
-                (-not $usbipExecutableSafe -or
-                 -not $usbipDriverFilesSafe))
+            -ForceUnsafeReplacement:(
+                -not $usbipExecutableSafe -or
+                -not $usbipDriverFilesSafe)
 
         if ($removedMismatchedPackage) {
             Write-SetupLog (
@@ -3439,18 +3448,17 @@ try {
             $usbipVersion = Get-UsbipInstalledVersion
             $canonicalUsbipPresent = Test-Path -LiteralPath $script:CanonicalUsbipPath
             $usbipExecutableSafe = $canonicalUsbipPresent -and
-                (Test-FileSha256 $script:CanonicalUsbipPath `
-                    $script:UsbipExecutableSha256)
+                (Test-UsbipExecutableSafe $script:CanonicalUsbipPath)
             $usbipDriverIntegrity = Get-UsbipDriverIntegrity
             $usbipDriverFilesSafe = [bool]$usbipDriverIntegrity.Safe
             $usbipVersionReady = $canonicalUsbipPresent -and $usbipVersion -and
-                $usbipVersion -eq $requiredUsbipVersion
+                $usbipVersion -ge $requiredUsbipVersion
             $usbipPackageReady = $usbipVersionReady -and
                 $usbipExecutableSafe -and $usbipDriverFilesSafe
             if (-not $usbipPackageReady) {
                 $script:RebootRecommended = $true
                 Write-SetupLog (
-                    "usbip-win2 $requiredUsbipVersion and its exact signed " +
+                    "usbip-win2 minimum $requiredUsbipVersion and signed " +
                     "driver files are not active yet (" +
                     $usbipDriverIntegrity.Message + "). A reboot or repair " +
                     "is required."

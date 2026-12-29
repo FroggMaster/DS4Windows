@@ -1,0 +1,63 @@
+VIIPER bundled artifact provenance
+
+Artifact origin: Local custom build; not an upstream release or CI artifact.
+Version: v0.1.9-rc4.6.7
+Status: Unsigned local release-candidate build; live hardware behavior was not verified.
+Source: https://github.com/hbashton/VIIPER
+Source commit: b78e31e93e84b4cb7c4b4c15b8aace10749106d2
+Source state: Modified local working tree based on the recorded commit (multi-ABI usbip-win2 support with accompanying tests and docs); no external source archive exists for this build.
+External release: None; this build was not published by upstream VIIPER.
+Source archive: None; no corresponding external source archive exists.
+Build receipt: None; not a tagged CI release artifact.
+Toolchain: Go 1.26.2 windows/amd64
+Build: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 BUILD_TYPE=Release
+Build flags: -tags release, -trimpath, CGO_ENABLED=0, GOOS=windows, GOARCH=amd64, GOAMD64=v1; local Go VCS stamping recorded a modified tree.
+Embedded version metadata: Version=v0.1.9-rc4.6.7, Commit=b78e31e, Date=2026-12-28T07:55:01Z
+Embedded commit: b78e31e
+Embedded build date: 2026-12-28T07:55:01Z
+Embedded VCS revision: b78e31e93e84b4cb7c4b4c15b8aace10749106d2
+Embedded VCS time: 2026-09-23T14:24:21Z
+Embedded VCS modified: true
+PE file version: 0.1.9.0
+PE product version: 0.1.9-rc4.6.7
+Binary: VIIPER-0.1.9-rc4.6.7-x64.exe
+Binary size: 9160704 bytes
+Binary SHA-256: A6E21485CD7A48CA9A986AB74CB324E27541DBFF8C25A4FF754000010544FA46
+Authenticode status at packaging: NotSigned
+License notice: VIIPER-0.1.9-rc4.6.7-LICENSES.txt
+License notice SHA-256: B9DFAADDB6F26CDC379AC5434C08116E03E3D736F8FA0CA4EE5EF3A5D391AA50
+Full GPL-3.0 license: LICENSE.txt
+Full GPL-3.0 license SHA-256: F24EE094842DC3347A7A06B71373573CE18F6DCB935C81E95623723EE22E6CA6
+Local Windows tray modification notice: VIIPER-SYSTRAY-NOTICE.md
+Local Windows tray modification notice SHA-256: 6126849BBF404E8172729DAF992DDF7BE43C84F30721883F51C0FA52CC4CD192
+Local Windows tray full Apache-2.0 license: VIIPER-SYSTRAY-LICENSE.txt
+Local Windows tray full Apache-2.0 license SHA-256: 05C55BD8834035C143C17AA218BFF08E22B7A66C5603CBA8F070DCAAFC974B8F
+WDL resampler attribution and license: VIIPER-WDL-NOTICE.txt
+WDL resampler attribution and license SHA-256: 2485006947F464C2A69E9F863D50529261FB684A7AC5E6BAE0D03BFE65F9E025
+
+Artifact identity:
+
+This executable is a local custom build from the recorded commit plus local
+working-tree changes. It is not a member of any upstream VIIPER release,
+tagged CI run, release archive, or corresponding-source archive. No external
+release, source archive, or build receipt exists for this artifact. The digest
+is bound by DS4Windows' compiled runtime pin, package sidecar, installer probe
+and validation contracts.
+
+Behavioral scope:
+
+The custom changes add multi-ABI support for the validated signed usbip-win2
+releases 0.9.7.7, 0.9.7.8, 0.9.8.0 and 0.9.8.1, selecting the exact native
+attach and stop-attach layout for the installed runtime version and rejecting
+unsupported or malformed versions before attaching devices. DS4Windows accepts
+compatible signed usbip-win2 installations at or above 0.9.7.7 and keeps the
+runtime ABI probe mandatory.
+
+The base still includes the RC4.6.6 startup propagation, safe cleanup,
+shared DualSense/Edge feedback, native triggers, motion calibration and
+packaged tray ownership behavior. Source clone builds and automated tests
+passed before packaging; live hardware behavior of this custom build has not
+been verified, and automated tests do not prove identical effects in every
+game.
+
+The complete GPL, Apache systray and altered WDL notices remain included.

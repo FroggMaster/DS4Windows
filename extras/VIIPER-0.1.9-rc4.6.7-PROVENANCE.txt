@@ -1,0 +1,21 @@
+VIIPER bundled artifact provenance
+
+Artifact origin: Local custom build; not an upstream release
+Version: v0.1.9-rc4.6.7
+Source: https://github.com/hbashton/VIIPER
+Source commit: b78e31e93e84b4cb7c4b4c15b8aace10749106d2
+Source working tree: Modified local tree; no external source archive
+Toolchain: Go 1.26.2 windows/amd64
+Build: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 BUILD_TYPE=Release
+Embedded commit: b78e31e
+Embedded build date: 2026-12-28T07:55:01Z
+Embedded VCS revision: b78e31e93e84b4cb7c4b4c15b8aace10749106d2
+Embedded VCS time: 2026-09-23T14:24:21Z
+Embedded VCS modified: true
+PE file version: 0.1.9.0
+PE product version: 0.1.9-rc4.6.7
+Binary: VIIPER-0.1.9-rc4.6.7-x64.exe
+Binary SHA-256: A6E21485CD7A48CA9A986AB74CB324E27541DBFF8C25A4FF754000010544FA46
+Authenticode status at packaging: NotSigned
+License notice: VIIPER-0.1.9-rc4.6.7-LICENSES.txt
+License notice SHA-256: B9DFAADDB6F26CDC379AC5434C08116E03E3D736F8FA0CA4EE5EF3A5D391AA50

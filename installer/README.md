@@ -6,7 +6,9 @@ the release's hash-pinned VIIPER backend, USB-IP 0.9.7.7, and optional
 HidHide/FakerInput packages.
 The VIIPER payload is accompanied by its generated dependency-license notice
 and a validated provenance record containing the exact source commit and
-SHA-256 used by this release.
+SHA-256 used by this release. The current 0.1.9-rc4.6.7 payload is a local
+custom build from that source commit with local multi-ABI USBIP changes, not
+an upstream published release.
 
 The installer intentionally has no portable mode or destination selector. The
 portable ZIP remains a separate CI artifact. The standard installer places
@@ -62,9 +64,8 @@ Set `DS4W_SIGN_CERT_PATH` plus `DS4W_SIGN_CERT_PASSWORD`, or use
 optionally, set `DS4W_SIGN_TIMESTAMP_URL`. Stable and other signed release
 builds pass `-RequireSigning`; they fail closed unless the first-party DS4Windows
 application, setup hosts, MSI, and final EXE have that valid timestamped
-signature. The bundled upstream VIIPER executable remains byte-identical and
-unsigned; its fixed SHA-256 and complete source/build provenance are validated
-instead. Signed GitHub release jobs require the `DS4W_SIGN_CERT_BASE64`,
+signature. The bundled VIIPER executable remains byte-identical and unsigned;
+its fixed SHA-256 and complete local build provenance are validated instead. Signed GitHub release jobs require the `DS4W_SIGN_CERT_BASE64`,
 `DS4W_SIGN_CERT_PASSWORD`, and `DS4W_SIGN_EXPECTED_THUMBPRINT` secrets.
 
 The user-authorized exception is an actual GitHub prerelease with an exact

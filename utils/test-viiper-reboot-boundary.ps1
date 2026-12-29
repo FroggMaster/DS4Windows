@@ -177,23 +177,36 @@ try {
         return $process
     }
 
-    $entry = [pscustomobject]@{
+    $newerEntry = [pscustomobject]@{
         DisplayVersion = "0.9.7.8"
         QuietUninstallString = '"' + $uninstaller + '"'
         UninstallString = $null
     }
-    $removed = Remove-MismatchedUsbipPackage $entry `
+    $newerPreserved = Remove-MismatchedUsbipPackage $newerEntry `
         ([Version]"0.9.7.8") ([Version]"0.9.7.7")
+    if ($newerPreserved -or $script:UsbipReplacementPhaseOne -or
+            $script:RebootRecommended -or
+            (Test-Path -LiteralPath $script:UsbipReplacementStatePath)) {
+        throw "A compatible newer USB-IP version was not preserved."
+    }
+
+    $entry = [pscustomobject]@{
+        DisplayVersion = "0.9.7.6"
+        QuietUninstallString = '"' + $uninstaller + '"'
+        UninstallString = $null
+    }
+    $removed = Remove-MismatchedUsbipPackage $entry `
+        ([Version]"0.9.7.6") ([Version]"0.9.7.7")
     if (-not $removed -or -not $script:UsbipReplacementPhaseOne -or
             -not $script:RebootRecommended -or
             $script:UsbipRuntimeReady) {
-        throw "0.9.7.8 phase-one replacement contract did not converge."
+        throw "0.9.7.6 phase-one replacement contract did not converge."
     }
 
     $state = Get-Content -LiteralPath $script:UsbipReplacementStatePath `
         -Raw | ConvertFrom-Json
     if ($state.BootSessionId -ne "boot-a" -or
-            $state.RemovedVersion -ne "0.9.7.8" -or
+        $state.RemovedVersion -ne "0.9.7.6" -or
             $state.RequiredVersion -ne "0.9.7.7") {
         throw "USB-IP replacement marker did not preserve exact versions."
     }
@@ -251,7 +264,7 @@ try {
     $failedUninstallRejected = $false
     try {
         [void](Remove-MismatchedUsbipPackage $entry `
-            ([Version]"0.9.7.8") ([Version]"0.9.7.7"))
+            ([Version]"0.9.7.6") ([Version]"0.9.7.7"))
     }
     catch {
         $failedUninstallRejected = $_.Exception.Message -match "exit code 5"
@@ -261,7 +274,7 @@ try {
         throw "A failed USB-IP uninstall could authorize a later phase."
     }
 
-    Write-Host "USB-IP 0.9.7.8 -> reboot -> 0.9.7.7 state simulation passed."
+    Write-Host "USB-IP newer-version preservation and older-version reboot simulation passed."
 }
 finally {
     Remove-Item -LiteralPath $testRoot -Recurse -Force `

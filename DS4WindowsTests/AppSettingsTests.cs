@@ -223,6 +223,31 @@ namespace DS4WindowsTests
         }
 
         [TestMethod]
+        public void SunshineControllerBridgeCompatibilitySidecarRoundTrips()
+        {
+            string directory = Path.Combine(Path.GetTempPath(),
+                $"ds4w-compat-settings-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(directory);
+            string profilePath = Path.Combine(directory, "Profiles.xml");
+            try
+            {
+                Assert.IsTrue(AppSettingsCompatibilityStore.
+                    SaveSunshineControllerBridgeEnabled(profilePath, true));
+                Assert.AreEqual(true, AppSettingsCompatibilityStore.
+                    LoadSunshineControllerBridgeEnabled(profilePath));
+                Assert.IsTrue(AppSettingsCompatibilityStore.
+                    SaveSunshineControllerBridgeEnabled(profilePath, false));
+                Assert.AreEqual(false, AppSettingsCompatibilityStore.
+                    LoadSunshineControllerBridgeEnabled(profilePath));
+                Assert.IsFalse(File.Exists(profilePath + ".compat.tmp"));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
         public void CheckSettingsSave()
         {
             // Read the settings into BackingStore

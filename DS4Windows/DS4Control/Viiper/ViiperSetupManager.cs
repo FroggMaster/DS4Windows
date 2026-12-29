@@ -9,6 +9,7 @@ the Free Software Foundation, either version 3 of the License, or
 */
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -106,13 +107,13 @@ namespace DS4Windows
                 if (!UsbipInstalled)
                 {
                     return string.IsNullOrWhiteSpace(UsbipVersion)
-                        ? "usbip-win2 0.9.7.7 is missing"
-                        : $"usbip-win2 {UsbipVersion} must be replaced with supported 0.9.7.7";
+                        ? "usbip-win2 is missing or its version could not be read"
+                        : $"usbip-win2 {UsbipVersion} is older than the minimum supported version 0.9.7.7";
                 }
 
                 if (!UsbipExecutableSafe)
                 {
-                    return "usbip-win2 executable verification failed";
+                    return "usbip-win2 executable signature verification failed";
                 }
 
                 if (!UsbipDriverFilesSafe)
@@ -156,19 +157,19 @@ namespace DS4Windows
     {
         public const string ApiHost = "127.0.0.1";
         public const int ApiPort = 3242;
-        internal static readonly Version RequiredUsbipVersion = new Version(0, 9, 7, 7);
+        internal static readonly Version MinimumUsbipVersion = new Version(0, 9, 7, 7);
 
         private const string InstallerScriptName = "install-viiper-backend.ps1";
         private const string InstallerHostArgument =
             "--run-embedded-viiper-installer";
         private const string InstallerResourceName =
             "DS4Windows.install-viiper-backend.ps1";
-        internal const string BundledViiperName = "VIIPER-0.1.9-rc4.6.6-x64.exe";
-        internal const string SupportedViiperReleaseTag = "v0.1.9-rc4.6.6";
+        internal const string BundledViiperName = "VIIPER-0.1.9-rc4.6.7-x64.exe";
+        internal const string SupportedViiperReleaseTag = "v0.1.9-rc4.6.7";
         private const string BundledViiperHashName =
             BundledViiperName + ".sha256";
         internal const string SupportedViiperSha256 =
-            "9392A49E619E1D9B7956EA4BEDAFD2E74CBF5065C011554E80F756D1524F892B";
+            "A6E21485CD7A48CA9A986AB74CB324E27541DBFF8C25A4FF754000010544FA46";
         private const string BundledUsbipName = "USBip-0.9.7.7-x64.exe";
         private const string BundledHidHideName =
             "HidHide_1.5.230_x64.exe";
@@ -197,12 +198,15 @@ namespace DS4Windows
         private const string CitrixUsbMonitorImageName = "ctxusbmon.sys";
         private const string UsbipUdeServiceName = "usbip2_ude";
         private const string UsbipFilterServiceName = "usbip2_filter";
-        internal const string SupportedUsbipUdeSha256 =
-            "51DB440065393E588A6B2585508C50EB3E1510B7B06D9AFA6C5BDE583751EA7D";
-        internal const string SupportedUsbipFilterSha256 =
-            "C290299FF4D0F6A597DB5CE03E15B29A5349CDCE7C587EBFBD9ECAECA04F73ED";
-        internal const string SupportedUsbipExecutableSha256 =
-            "FC1660E3759D8AF4CEDE48DBE194285A5A1DE85CE6E3216724499AFD32BE92E8";
+        private const string UsbipExecutablePublisher =
+            "CN=Cloudyne Systems (Scheibling Consulting AB)";
+        private const string UsbipDriverPublisher =
+            "CN=Microsoft Windows Hardware Compatibility Publisher";
+        private sealed record AuthenticodeCacheEntry(long Length,
+            long LastWriteTimeUtcTicks, string SignerSubject);
+        private static readonly ConcurrentDictionary<string,
+            AuthenticodeCacheEntry> AuthenticodeSignerCache = new(
+                StringComparer.OrdinalIgnoreCase);
         private static readonly object serverStartLock = new object();
         private static readonly object foreignViiperProcessLock = new object();
         private static readonly ViiperDependencyReadiness dependencyReadiness = new(() =>
@@ -280,8 +284,9 @@ namespace DS4Windows
             string usbipPath = GetCanonicalUsbipPath();
             Version usbipVersion = TryGetUsbipVersion(usbipPath);
             bool usbipInstalled = IsSupportedUsbipVersion(usbipVersion);
+            string usbipTrustMessage = null;
             bool usbipExecutableSafe = usbipInstalled &&
-                FileHasSha256(usbipPath, SupportedUsbipExecutableSha256);
+                IsTrustedUsbipExecutable(usbipPath, out usbipTrustMessage);
             bool usbipRuntimeReady = false;
             string usbipProbeMessage;
             ViiperDependencyStatus dependencies = dependencyReadiness.Read(refreshDependencies || tryStartServer);
@@ -304,13 +309,13 @@ namespace DS4Windows
             else
             {
                 usbipProbeMessage = !usbipExecutableSafe && usbipInstalled
-                    ? "The installed usbip.exe does not match the bundled 0.9.7.7 executable."
+                    ? usbipTrustMessage
                     : !usbipDriverFilesSafe &&
                     usbipInstalled
                     ? usbipDriverIntegrityMessage
                     : usbipVersion == null
                         ? "The canonical usbip.exe version could not be read."
-                        : $"usbip.exe {usbipVersion} does not match the supported {RequiredUsbipVersion}.";
+                        : $"usbip.exe {usbipVersion} is older than the minimum supported {MinimumUsbipVersion}.";
             }
 
             // Verify both the protected location and exact package identity.
@@ -2571,16 +2576,160 @@ namespace DS4Windows
 
         internal static bool IsSupportedUsbipVersion(Version version)
         {
-            return version != null && version == RequiredUsbipVersion;
+            return version != null && version >= MinimumUsbipVersion;
         }
 
-        internal static bool AreSupportedUsbipDriverHashes(string udeHash,
-            string filterHash)
+        internal static bool IsTrustedUsbipExecutableMetadata(string productName,
+            string companyName, string signerSubject)
         {
-            return string.Equals(udeHash, SupportedUsbipUdeSha256,
+            return string.Equals(productName, "USBip",
                        StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(filterHash, SupportedUsbipFilterSha256,
-                       StringComparison.OrdinalIgnoreCase);
+                   string.Equals(companyName, "usbip-win2",
+                       StringComparison.OrdinalIgnoreCase) &&
+                   ContainsIdentity(signerSubject, UsbipExecutablePublisher);
+        }
+
+        internal static bool IsTrustedUsbipDriverSigner(string signerSubject)
+        {
+            return ContainsIdentity(signerSubject, UsbipDriverPublisher);
+        }
+
+        private static bool ContainsIdentity(string subject, string identity)
+        {
+            return !string.IsNullOrWhiteSpace(subject) &&
+                   subject.IndexOf(identity,
+                       StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool IsTrustedUsbipExecutable(string path,
+            out string message)
+        {
+            message = "usbip.exe signature or product identity could not be verified.";
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    message = $"usbip.exe was not found at {path}.";
+                    return false;
+                }
+
+                FileVersionInfo version = FileVersionInfo.GetVersionInfo(path);
+                string signer = ReadAuthenticodeSigner(path);
+                if (!IsTrustedUsbipExecutableMetadata(version.ProductName,
+                        version.CompanyName, signer))
+                {
+                    message = "The installed usbip.exe is not a validly signed usbip-win2 executable.";
+                    return false;
+                }
+
+                message = "The installed usbip-win2 executable signature is valid.";
+                return true;
+            }
+            catch (Exception error)
+            {
+                message = "usbip.exe signature verification failed: " +
+                          error.Message;
+                return false;
+            }
+        }
+
+        private static bool TryGetTrustedSystemDriver(string serviceName,
+            out string message)
+        {
+            message = null;
+            string pathName;
+            try
+            {
+                pathName = ReadSystemDriverImagePath(serviceName);
+            }
+            catch (Exception error)
+            {
+                message = $"the {serviceName} service registration could not be read: {error.Message}";
+                return false;
+            }
+            if (pathName == null)
+            {
+                message = $"the {serviceName} service is missing";
+                return false;
+            }
+
+            string driverPath = ResolveSystemDriverPath(pathName);
+            if (string.IsNullOrWhiteSpace(driverPath) ||
+                !File.Exists(driverPath))
+            {
+                message = $"the registered {serviceName} driver file is missing";
+                return false;
+            }
+
+            string signer = ReadAuthenticodeSigner(driverPath);
+            if (!IsTrustedUsbipDriverSigner(signer))
+            {
+                message = $"the registered {serviceName} driver does not have a valid Microsoft hardware-compatibility signature";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string ReadAuthenticodeSigner(string path)
+        {
+            FileInfo file = new(path);
+            if (!file.Exists) return string.Empty;
+            long length = file.Length;
+            long lastWriteTimeUtcTicks = file.LastWriteTimeUtc.Ticks;
+            if (AuthenticodeSignerCache.TryGetValue(path,
+                    out AuthenticodeCacheEntry cached) &&
+                cached.Length == length &&
+                cached.LastWriteTimeUtcTicks == lastWriteTimeUtcTicks)
+            {
+                return cached.SignerSubject;
+            }
+
+            string powershell = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                @"WindowsPowerShell\v1.0\powershell.exe");
+            if (!File.Exists(powershell))
+                throw new FileNotFoundException(
+                    "Windows PowerShell is not available for signature verification.",
+                    powershell);
+
+            const string command =
+                "$s = Get-AuthenticodeSignature -LiteralPath $env:DS4W_SIGNED_FILE; " +
+                "if ($s.Status -ne 'Valid' -or $null -eq $s.SignerCertificate) { exit 3 }; " +
+                "[Console]::Out.Write($s.SignerCertificate.Subject)";
+            ProcessStartInfo startInfo = new()
+            {
+                FileName = powershell,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-NonInteractive");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-Command");
+            startInfo.ArgumentList.Add(command);
+            startInfo.Environment["DS4W_SIGNED_FILE"] = path;
+            using Process process = Process.Start(startInfo) ??
+                throw new IOException("Windows PowerShell could not start.");
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(10000))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw new TimeoutException(
+                    "Authenticode signature verification timed out.");
+            }
+            Task.WaitAll(stdout, stderr);
+            if (process.ExitCode != 0)
+                throw new IOException(
+                    "Authenticode signature is absent or invalid.");
+            string signer = stdout.Result.Trim();
+            AuthenticodeSignerCache[path] = new AuthenticodeCacheEntry(
+                length, lastWriteTimeUtcTicks, signer);
+            return signer;
         }
 
         private static (bool Safe, string Message)
@@ -2588,31 +2737,22 @@ namespace DS4Windows
         {
             try
             {
-                if (!TryGetSystemDriverSha256(UsbipUdeServiceName,
-                        out string udeHash, out string udeError))
+                if (!TryGetTrustedSystemDriver(UsbipUdeServiceName,
+                        out string udeError))
                 {
                     return (false,
                         $"usbip-win2 driver repair required: {udeError}");
                 }
 
-                if (!TryGetSystemDriverSha256(UsbipFilterServiceName,
-                        out string filterHash, out string filterError))
+                if (!TryGetTrustedSystemDriver(UsbipFilterServiceName,
+                        out string filterError))
                 {
                     return (false,
                         $"usbip-win2 driver repair required: {filterError}");
                 }
 
-                if (!AreSupportedUsbipDriverHashes(udeHash, filterHash))
-                {
-                    return (false,
-                        "Unsafe or mixed usbip-win2 driver files detected. " +
-                        "Install / Repair must replace them before VIIPER " +
-                        "can start.");
-                }
-
                 return (true,
-                    "The registered usbip-win2 0.9.7.7 driver files match the " +
-                    "verified signed package.");
+                    "Both registered usbip-win2 driver files have valid Microsoft hardware-compatibility signatures.");
             }
             catch (Exception ex)
             {

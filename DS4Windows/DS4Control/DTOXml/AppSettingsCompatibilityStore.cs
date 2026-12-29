@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
 using System.IO;
-using System.Xml.Serialization;
+using System.Xml;
 
 namespace DS4Windows;
 
@@ -25,10 +25,13 @@ internal static class AppSettingsCompatibilityStore
 
         try
         {
-            using FileStream stream = File.OpenRead(path);
-            var dto = new XmlSerializer(typeof(CompatibilitySettings))
-                .Deserialize(stream) as CompatibilitySettings;
-            return dto?.SunshineControllerBridgeEnabled;
+            XmlDocument document = new();
+            document.Load(path);
+            string value = document.SelectSingleNode(
+                "/AppSettingsCompatibility/SunshineControllerBridgeEnabled")
+                ?.InnerText;
+            return bool.TryParse(value, out bool enabled)
+                ? enabled : null;
         }
         catch (Exception error)
         {
@@ -47,14 +50,21 @@ internal static class AppSettingsCompatibilityStore
 
         try
         {
+            XmlDocument document = new();
+            document.AppendChild(document.CreateXmlDeclaration("1.0",
+                "utf-8", null));
+            XmlElement root = document.CreateElement(
+                "AppSettingsCompatibility");
+            document.AppendChild(root);
+            XmlElement setting = document.CreateElement(
+                "SunshineControllerBridgeEnabled");
+            setting.InnerText = enabled.ToString();
+            root.AppendChild(setting);
+
             using (FileStream stream = new FileStream(tempPath,
                 FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                new XmlSerializer(typeof(CompatibilitySettings)).Serialize(
-                    stream, new CompatibilitySettings
-                    {
-                        SunshineControllerBridgeEnabled = enabled,
-                    });
+                document.Save(stream);
             }
 
             File.Move(tempPath, path, overwrite: true);
@@ -66,12 +76,5 @@ internal static class AppSettingsCompatibilityStore
             catch { }
             return false;
         }
-    }
-
-    [XmlRoot("AppSettingsCompatibility")]
-    public sealed class CompatibilitySettings
-    {
-        [XmlElement("SunshineControllerBridgeEnabled")]
-        public bool? SunshineControllerBridgeEnabled { get; set; }
     }
 }

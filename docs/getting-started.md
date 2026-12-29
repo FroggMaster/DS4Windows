@@ -29,8 +29,9 @@ limitations and signing status.
 4. Restart Windows if setup requests it, then complete any requested repair.
 
 The installer places DS4Windows and VIIPER under
-`%ProgramFiles%\DS4Windows`. It includes the required driver payloads;
-avoid independently upgrading or downgrading USB/IP for this installation.
+`%ProgramFiles%\DS4Windows`. It includes a USB/IP driver package for new
+installations. Compatible usbip-win2 releases at or above 0.9.7.7 are accepted;
+Install / Repair leaves a newer compatible version in place.
 
 ### Portable ZIP
 

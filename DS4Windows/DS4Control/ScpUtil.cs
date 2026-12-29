@@ -9877,7 +9877,6 @@ namespace DS4Windows
                 AppLogger.LogToGui(
                     "Could not preserve the Sunshine bridge preference for older DS4Windows builds.",
                     false);
-                saved = false;
             }
 
             bool adminNeeded = Global.AdminNeeded();

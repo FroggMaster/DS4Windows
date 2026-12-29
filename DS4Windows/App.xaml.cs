@@ -447,7 +447,10 @@ namespace DS4WinWPF
             if (firstRun)
             {
                 logger.Info("No config found. Creating default config");
-                AttemptSave();
+                if (!AttemptSave())
+                {
+                    return;
+                }
 
                 DS4Windows.Global.SaveAsNewProfile(0, "Default");
                 for (int i = 0; i < DS4Windows.ControlService.MAX_DS4_CONTROLLER_COUNT; i++)
@@ -582,7 +585,7 @@ namespace DS4WinWPF
                 {
                     if (!portable.InspectOwnedProcess(out bool running, out string failure) || !running)
                         throw new DS4Windows.PortableBrokerStartupException(failure ??
-                            "The portable VIIPER process stopped before it was ready. Check that USB/IP 0.9.7.7 is installed and available, then restart DS4Windows.");
+                            "The portable VIIPER process stopped before it was ready. Check that a compatible usbip-win2 release (0.9.7.7 or newer) is installed and available, then restart DS4Windows.");
 
                     return DS4Windows.ViiperSetupManager.ProbeServer(
                             DS4Windows.ViiperSetupManager.ApiHost,
@@ -774,49 +777,53 @@ namespace DS4WinWPF
             return result;
         }
 
-        private void AttemptSave()
+        private bool AttemptSave()
         {
-            if (!DS4Windows.Global.Save()) //if can't write to file
+            if (DS4Windows.Global.Save())
             {
-                if (DS4Windows.PortableLabContext.IsActive)
-                {
-                    skipSave = true;
-                    MessageBox.Show("Cannot save portable lab settings. No settings were copied to AppData.",
-                        "Portable controller lab", MessageBoxButton.OK, MessageBoxImage.Error);
-                    Current.Shutdown(1);
-                    return;
-                }
-                if (MessageBox.Show("Cannot write at current location\nCopy Settings to appdata?", "DS4Windows",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-                {
-                    try
-                    {
-                        Directory.CreateDirectory(DS4Windows.Global.appDataPpath);
-                        File.Copy(DS4Windows.Global.exedirpath + "\\Profiles.xml",
-                            DS4Windows.Global.appDataPpath + "\\Profiles.xml");
-                        File.Copy(DS4Windows.Global.exedirpath + "\\Auto Profiles.xml",
-                            DS4Windows.Global.appDataPpath + "\\Auto Profiles.xml");
-                        Directory.CreateDirectory(DS4Windows.Global.appDataPpath + "\\Profiles");
-                        foreach (string s in Directory.GetFiles(DS4Windows.Global.exedirpath + "\\Profiles"))
-                        {
-                            File.Copy(s, DS4Windows.Global.appDataPpath + "\\Profiles\\" + Path.GetFileName(s));
-                        }
-                    }
-                    catch { }
-                    MessageBox.Show("Copy complete, please relaunch DS4Windows and remove settings from Program Directory",
-                        "DS4Windows");
-                }
-                else
-                {
-                    MessageBox.Show("DS4Windows cannot edit settings here, This will now close",
-                        "DS4Windows");
-                }
-
-                DS4Windows.Global.appdatapath = null;
-                skipSave = true;
-                Current.Shutdown();
-                return;
+                return true;
             }
+
+            // If a first-run save fails, the caller must not continue by
+            // creating a profile with an unset or unwritable data path.
+            // Declining the AppData copy intentionally closes startup.
+            if (DS4Windows.PortableLabContext.IsActive)
+            {
+                skipSave = true;
+                MessageBox.Show("Cannot save portable lab settings. No settings were copied to AppData.",
+                    "Portable controller lab", MessageBoxButton.OK, MessageBoxImage.Error);
+                Current.Shutdown(1);
+                return false;
+            }
+            if (MessageBox.Show("Cannot write at current location\nCopy Settings to appdata?", "DS4Windows",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    Directory.CreateDirectory(DS4Windows.Global.appDataPpath);
+                    File.Copy(DS4Windows.Global.exedirpath + "\\Profiles.xml",
+                        DS4Windows.Global.appDataPpath + "\\Profiles.xml");
+                    File.Copy(DS4Windows.Global.exedirpath + "\\Auto Profiles.xml",
+                        DS4Windows.Global.appDataPpath + "\\Auto Profiles.xml");
+                    Directory.CreateDirectory(DS4Windows.Global.appDataPpath + "\\Profiles");
+                    foreach (string s in Directory.GetFiles(DS4Windows.Global.exedirpath + "\\Profiles"))
+                    {
+                        File.Copy(s, DS4Windows.Global.appDataPpath + "\\Profiles\\" + Path.GetFileName(s));
+                    }
+                }
+                catch { }
+                MessageBox.Show("Copy complete, please relaunch DS4Windows and remove settings from Program Directory",
+                    "DS4Windows");
+            }
+            else
+            {
+                MessageBox.Show("DS4Windows cannot edit settings here, This will now close",
+                    "DS4Windows");
+            }
+
+            skipSave = true;
+            Current.Shutdown();
+            return false;
         }
 
         private void CheckOptions(ArgumentParser parser)
